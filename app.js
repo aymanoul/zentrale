@@ -10,12 +10,15 @@ const tz='Europe/Berlin';const tag=d=>new Date(d).toLocaleDateString('de-DE',{ti
 const uhr=d=>new Date(d).toLocaleTimeString('de-DE',{timeZone:tz,hour:'2-digit',minute:'2-digit'});
 const wann=d=>tag(d)===tag(Date.now())?'heute':new Date(d).toLocaleDateString('de-DE',{timeZone:tz,weekday:'short',day:'2-digit',month:'2-digit'});
 const apps=l=>'<span class="apps">'+l.map(a=>ICON[a]||'').join('')+'</span>';
-function status(p){if(p.status==='published')return['gut','Online'];if(p.status==='failed'||p.status==='partial')return['rot','Fehler'];return new Date(p.zeit)<Date.now()?['','Nachsehen']:['','Geplant'];}
-function karte(p){const s=status(p);return `<div class="z">${bild(p.bild)?`<img src="${bild(p.bild)}" alt="">`:'<div class="kein"></div>'}<div><h2>${uhr(p.zeit)}</h2><div class="k">${esc(D.kanaele[p.kanal]||p.kanal)} · ${wann(p.zeit)}</div><p>${esc(p.titel)}</p>${apps(p.apps)}<span class="st ${s[0]}">${s[1]}</span>${p.hinweis?`<p>${esc(p.hinweis)}</p>`:''}</div></div>`;}
+function status(p){if(p.status==='entwurf')return['','Entwurf'];if(p.status==='published')return['gut','Online'];if(p.status==='failed'||p.status==='partial')return['rot','Fehler'];return new Date(p.zeit)<Date.now()?['','Nachsehen']:['','Geplant'];}
+function karte(p){const s=status(p);return `<div class="z">${vorschau(p,'klein-v')}<div><h2>${uhr(p.zeit)}</h2><div class="k">${esc(D.kanaele[p.kanal]||p.kanal)} · ${wann(p.zeit)}</div><p>${esc(p.titel)}</p>${apps(p.apps)}<span class="st ${s[0]}">${s[1]}</span>${p.hinweis?`<p>${esc(p.hinweis)}</p>`:''}</div></div>`;}
+const video=v=>typeof v==='string'&&v.startsWith('https://media.zernio.com/')?v:'';
+const vorschau=(p,k)=>{const i=bild(p.bild)?`<img src="${bild(p.bild)}" alt="">`:'<span class="kein"></span>';return video(p.video)?`<button class="play ${k}" data-video="${esc(video(p.video))}" aria-label="Video abspielen">${i}<i></i></button>`:i;};
+function spielen(u){const d=document.createElement('div');d.id='film';const v=document.createElement('video');v.src=u;v.controls=true;v.autoplay=true;v.playsInline=true;const x=document.createElement('button');x.textContent='Schließen';x.dataset.zu='1';d.append(x,v);document.body.append(d);v.play().catch(()=>{});}
 const diff=(n,t)=>n==null?'':`<span class="${n>0?'plus':n<0?'minus':''}">${n>0?'+':''}${n}</span> ${t}`;
 function follower(){return '<h3>Follower</h3>'+Object.entries(D.kanaele).map(([k,n])=>{const l=D.follower.filter(f=>f.kanal===k);return l.length?`<div class="kanal"><b>${esc(n)}</b>`+l.map(f=>`<div class="f">${ICON[f.app]||''}<strong>${Number(f.jetzt).toLocaleString('de-DE')}</strong><span>${f.woche==null?'':diff(f.woche,'in 1 Woche')}${f.start==null?'':'<br>'+diff(f.start,'seit '+esc(f.seit))}</span></div>`).join('')+'</div>':'';}).join('');}
 function start(){const n=D.posts.filter(p=>new Date(p.zeit)>Date.now()&&p.status!=='published').sort((a,b)=>a.zeit.localeCompare(b.zeit))[0];
- const held=n?`<div class="held">${bild(n.bild)?`<img src="${bild(n.bild)}" alt="">`:''}<div class="t"><p>Als Nächstes · ${esc(D.kanaele[n.kanal])} · ${wann(n.zeit)}</p><b>${uhr(n.zeit)}</b><p>${esc(n.titel)}</p>${apps(n.apps)}</div></div>`:'<div class="leer">Nichts geplant</div>';
+ const held=n?`<div class="held">${vorschau(n,'gross-v')}<div class="t"><p>Als Nächstes · ${esc(D.kanaele[n.kanal])} · ${wann(n.zeit)}</p><b>${uhr(n.zeit)}</b><p>${esc(n.titel)}</p>${apps(n.apps)}</div></div>`:'<div class="leer">Nichts geplant</div>';
  return `<div class="zwei"><div>${held}</div><div>${follower()}</div></div>`;}
 function plan(){const heute=tag(Date.now()),morgen=tag(Date.now()+864e5);
  const l=D.posts.filter(p=>tab==='heute'?tag(p.zeit)===heute:tab==='morgen'?tag(p.zeit)===morgen:new Date(p.zeit)>Date.now()-864e5&&new Date(p.zeit)<Date.now()+7*864e5).sort((a,b)=>a.zeit.localeCompare(b.zeit));
@@ -31,6 +34,6 @@ async function laden(){const h=location.hash.match(/k=([A-Za-z0-9_-]{43})/);if(h
   D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},s,b.slice(12))));fehler='';}
  catch(e){fehler=e.name==='OperationError'?'Der Link passt nicht.':e.message;}zeigen();}
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.seite){seite=b.dataset.seite;zeigen();scrollTo(0,0);}else if(b.dataset.tab){tab=b.dataset.tab;zeigen();}});
+ if(b.dataset.video){spielen(b.dataset.video);}else if(b.dataset.zu){document.getElementById('film').remove();}else if(b.dataset.seite){seite=b.dataset.seite;zeigen();scrollTo(0,0);}else if(b.dataset.tab){tab=b.dataset.tab;zeigen();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D)laden();});laden();
 addEventListener('hashchange',laden);
