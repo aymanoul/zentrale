@@ -25,7 +25,7 @@ function zeigen(){
  app.innerHTML=(seite==='start'?start():seite==='plan'?plan():`<h1>Assistent</h1><div class="leer">Kommt in Stufe 2.</div>`)+`<p class="stand">Stand: ${esc(tag(D.stand))} ${esc(uhr(D.stand))} · <button class="klein" data-ab="1">Abmelden</button></p><nav>`+[['start','Start'],['plan','Plan'],['chat','Assistent']].map(([k,t])=>`<button data-seite="${k}" class="${seite===k?'an':''}">${t}</button>`).join('')+'</nav>';}
 async function laden(){const z=localStorage.getItem('zugang');if(!z){zeigen();return;}
  try{const r=await fetch(DATEN,{headers:{Authorization:'Bearer '+z,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(!r.ok)throw new Error(r.status===401||r.status===403||r.status===404?'Der Zugang passt nicht.':'Fehler '+r.status);D=await r.json();fehler='';}
+  if(!r.ok)throw new Error(r.status===401?'Der Schlüssel ist falsch, unvollständig oder abgelaufen (401). Neu kopieren.':r.status===403||r.status===404?'Der Schlüssel darf zentrale-daten nicht lesen ('+r.status+'). Ablage zentrale-daten auswählen und Contents auf Read-only stellen.':'Fehler '+r.status);D=await r.json();fehler='';}
  catch(e){fehler=e.message;}zeigen();}
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='los'){const v=document.getElementById('z').value.trim();if(v){localStorage.setItem('zugang',v);laden();}}
