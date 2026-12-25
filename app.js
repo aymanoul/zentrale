@@ -2,7 +2,7 @@
 const TT='<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#000"/><g fill="none" stroke-width="6.5"><path stroke="#25F4EE" d="M33 13v27a8.5 8.5 0 1 1-8.500-8.500M33 13c1 7 6.500 12 13.500 12.500" transform="translate(-1.8,-1.5)"/><path stroke="#FE2C55" d="M33 13v27a8.5 8.5 0 1 1-8.500-8.500M33 13c1 7 6.500 12 13.500 12.500" transform="translate(1.8,1.5)"/><path stroke="#fff" d="M33 13v27a8.5 8.5 0 1 1-8.500-8.500M33 13c1 7 6.500 12 13.500 12.500"/></g></svg>';
 const YT='<svg viewBox="0 0 64 64"><rect y="9" width="64" height="46" rx="13" fill="#FF0000"/><path d="M26 22l18 10-18 10z" fill="#fff"/></svg>';
 const IG='<svg viewBox="0 0 64 64"><defs><radialGradient id="g" cx="28%" cy="105%" r="130%"><stop offset="0" stop-color="#FFD776"/><stop offset=".3" stop-color="#F3703A"/><stop offset=".55" stop-color="#D6297A"/><stop offset=".8" stop-color="#8A34B4"/><stop offset="1" stop-color="#4F5BD5"/></radialGradient></defs><rect width="64" height="64" rx="17" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="4.5"><rect x="13" y="13" width="38" height="38" rx="12"/><circle cx="32" cy="32" r="9.500"/></g><circle cx="43" cy="21" r="3.200" fill="#fff"/></svg>';
-const ICON={TT,YT,IG}, DATEN='https://api.github.com/repos/aymanoul/zentrale-daten/contents/daten.json';
+const ICON={TT,YT,IG};
 const app=document.getElementById('app');let D=null,seite='start',tab='heute',fehler='';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const bild=b=>typeof b==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b)?b:'';
@@ -21,14 +21,16 @@ function plan(){const heute=tag(Date.now()),morgen=tag(Date.now()+864e5);
  const l=D.posts.filter(p=>tab==='heute'?tag(p.zeit)===heute:tab==='morgen'?tag(p.zeit)===morgen:new Date(p.zeit)>Date.now()-864e5&&new Date(p.zeit)<Date.now()+7*864e5).sort((a,b)=>a.zeit.localeCompare(b.zeit));
  return '<h1>Plan</h1><div class="tabs">'+[['heute','Heute'],['morgen','Morgen'],['woche','Woche']].map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'an':''}">${t}</button>`).join('')+'</div>'+(l.length?'<div class="liste">'+l.map(karte).join('')+'</div>':'<div class="leer">Nichts geplant</div>');}
 function zeigen(){
- if(!D){app.innerHTML=`<h1>Zentrale</h1><p>Gib deinen Zugang einmal ein. Er bleibt nur auf diesem Gerät.</p><input id="z" type="password" autocomplete="off" placeholder="Zugang"><button class="btn" id="los">Öffnen</button><p class="stand">${esc(fehler)}</p>`;return;}
- app.innerHTML=(seite==='start'?start():seite==='plan'?plan():`<h1>Assistent</h1><div class="leer">Kommt in Stufe 2.</div>`)+`<p class="stand">Stand: ${esc(tag(D.stand))} ${esc(uhr(D.stand))} · <button class="klein" data-ab="1">Abmelden</button></p><nav>`+[['start','Start'],['plan','Plan'],['chat','Assistent']].map(([k,t])=>`<button data-seite="${k}" class="${seite===k?'an':''}">${t}</button>`).join('')+'</nav>';}
-async function laden(){const z=localStorage.getItem('zugang');if(!z){zeigen();return;}
- try{const r=await fetch(DATEN,{headers:{Authorization:'Bearer '+z,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(!r.ok)throw new Error(r.status===401?'Der Schlüssel ist falsch, unvollständig oder abgelaufen (401). Neu kopieren.':r.status===403||r.status===404?'Der Schlüssel darf zentrale-daten nicht lesen ('+r.status+'). Ablage zentrale-daten auswählen und Contents auf Read-only stellen.':'Fehler '+r.status);D=await r.json();fehler='';}
- catch(e){fehler=e.message;}zeigen();}
+ if(!D){app.innerHTML=`<h1>Zentrale</h1><div class="leer">${esc(fehler||'Öffne deinen geheimen Link.')}</div>`;return;}
+ app.innerHTML=(seite==='start'?start():seite==='plan'?plan():`<h1>Assistent</h1><div class="leer">Kommt in Stufe 2.</div>`)+`<p class="stand">Stand: ${esc(tag(D.stand))} ${esc(uhr(D.stand))}</p><nav>`+[['start','Start'],['plan','Plan'],['chat','Assistent']].map(([k,t])=>`<button data-seite="${k}" class="${seite===k?'an':''}">${t}</button>`).join('')+'</nav>';}
+const roh=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function laden(){const h=location.hash.match(/k=([A-Za-z0-9_-]{43})/);if(h)localStorage.setItem('k',h[1]);localStorage.removeItem('zugang');
+ const k=localStorage.getItem('k');if(!k){zeigen();return;}
+ try{const r=await fetch('daten.enc?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Daten nicht erreichbar ('+r.status+').');
+  const b=roh((await r.text()).trim());const s=await crypto.subtle.importKey('raw',roh(k.replace(/-/g,'+').replace(/_/g,'/')+'='),'AES-GCM',false,['decrypt']);
+  D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},s,b.slice(12))));fehler='';}
+ catch(e){fehler=e.name==='OperationError'?'Der Link passt nicht.':e.message;}zeigen();}
 addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='los'){const v=document.getElementById('z').value.trim();if(v){localStorage.setItem('zugang',v);laden();}}
- else if(b.dataset.seite){seite=b.dataset.seite;zeigen();scrollTo(0,0);}else if(b.dataset.tab){tab=b.dataset.tab;zeigen();}
- else if(b.dataset.ab){localStorage.removeItem('zugang');D=null;zeigen();}});
+ if(b.dataset.seite){seite=b.dataset.seite;zeigen();scrollTo(0,0);}else if(b.dataset.tab){tab=b.dataset.tab;zeigen();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D)laden();});laden();
+addEventListener('hashchange',laden);
