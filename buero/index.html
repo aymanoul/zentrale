@@ -1,0 +1,18 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0f1218">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Büro"><link rel="apple-touch-icon" href="icon.png">
+<title>Büro</title><style>body{background:#0f1218;color:#fff;font:17px/1.45 -apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;text-align:center}</style></head>
+<body><p id="m">Büro wird geöffnet</p><script>
+(async()=>{const m=document.getElementById('m');
+ const roh=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+ let k=(location.hash.match(/k=([\w-]{43})/)||[])[1];try{if(k)localStorage.setItem('k',k);else k=localStorage.getItem('k')}catch{}
+ if(!k){m.textContent='Bitte öffne das Büro über deinen geheimen Link.';return}
+ if(!location.hash)history.replaceState(null,'','#k='+k); // bleibt stehen, damit „Zum Home-Bildschirm“ funktioniert
+ try{const s=await crypto.subtle.importKey('raw',roh(k.replace(/-/g,'+').replace(/_/g,'/')+'='),'AES-GCM',false,['decrypt']);
+  const auf=async n=>{const r=await fetch(n+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Die Seite ist gerade nicht erreichbar.');const b=roh((await r.text()).trim());return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},s,b.slice(12)))};
+  const html=await auf('seite.enc');window.BUERO_STAND=async()=>JSON.parse(await auf('stand.enc'));
+  document.open();document.write(html);document.close();
+ }catch(e){m.textContent=e.name==='OperationError'?'Der Link passt nicht.':e.message}
+})();
+</script></body></html>
